@@ -1,0 +1,529 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ระบบบันทึกการบ้านอวกาศ</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background: #0f172a; /* Slate 900 for a dark space background */
+            background-image: radial-gradient(at 20% 70%, #6366f1 0%, transparent 50%),
+                              radial-gradient(at 80% 20%, #ec4899 0%, transparent 50%);
+            background-attachment: fixed;
+            background-size: cover;
+            color: #e2e8f0; /* Light gray for text */
+        }
+        .container {
+            max-width: 900px;
+        }
+        .card-wrapper {
+            position: relative;
+            overflow: hidden;
+        }
+        .card {
+            background: rgba(30, 41, 59, 0.8); /* Dark card with transparency */
+            backdrop-filter: blur(5px); /* Subtle blur effect */
+            transition: transform 0.2s, box-shadow 0.2s;
+            border: 1px solid rgba(100, 116, 139, 0.5); /* Subtle border */
+            cursor: grab;
+            user-select: none;
+        }
+        .card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 10px 20px rgba(0, 0, 0, 0.3);
+        }
+        .delete-background {
+            position: absolute;
+            top: 0;
+            right: 0;
+            width: 100%;
+            height: 100%;
+            background-color: #ef4444; /* Red 500 */
+            display: flex;
+            align-items: center;
+            justify-content: flex-end;
+            padding-right: 1.5rem;
+            transform: translateX(100%);
+            transition: transform 0.2s;
+        }
+        .popup-message {
+            display: none;
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            z-index: 100;
+        }
+        .modal-overlay {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.7);
+            z-index: 50;
+        }
+        .modal {
+            display: none;
+            z-index: 60;
+        }
+        @keyframes bounce-in {
+            0%, 100% { transform: translate(-50%, -50%) scale(1); }
+            50% { transform: translate(-50%, -50%) scale(1.1); }
+        }
+        .animate-bounce-in {
+            animation: bounce-in 0.5s ease-in-out;
+        }
+    </style>
+</head>
+<body class="flex flex-col items-center min-h-screen p-6">
+
+    <div class="container mx-auto">
+        <!-- Navigation Buttons -->
+        <nav class="bg-slate-800 bg-opacity-80 p-4 rounded-2xl shadow-xl backdrop-blur-sm border border-slate-700 mb-6 flex justify-center space-x-4">
+            <button id="nav-record" class="text-indigo-400 font-bold py-2 px-4 rounded-lg hover:bg-slate-700 transition duration-200">หน้าบันทึกข้อมูล</button>
+            <button id="nav-display" class="text-slate-400 font-bold py-2 px-4 rounded-lg hover:bg-slate-700 transition duration-200">หน้าแสดงข้อมูล</button>
+            <button id="nav-manage" class="text-slate-400 font-bold py-2 px-4 rounded-lg hover:bg-slate-700 transition duration-200">หน้าจัดการข้อมูล</button>
+        </nav>
+
+        <!-- Page Views -->
+        <div id="page-views" class="relative">
+            <!-- 1. หน้าสำหรับบันทึกข้อมูล -->
+            <div id="record-view" class="bg-slate-800 bg-opacity-80 p-8 rounded-2xl shadow-xl w-full mx-auto transform transition-all duration-300 backdrop-blur-sm border border-slate-700">
+                <h1 class="text-3xl font-bold text-center mb-6 text-white">บันทึกการบ้าน 📝</h1>
+                
+                <form id="record-form" class="space-y-4">
+                    <div>
+                        <label for="subject" class="block text-slate-300 font-medium mb-1">ชื่อวิชา</label>
+                        <input type="text" id="subject" class="w-full px-4 py-2 bg-slate-700 text-white border border-slate-600 rounded-md focus:outline-none focus:ring-2 focus:ring-indigo-500" placeholder="เช่น ฟิสิกส์ดาราศาสตร์" required>
+                    </div>
+                    <div>
+                        <label for="details" class="block text-slate-300 font-medium mb-1">รายละเอียด</label>
+                        <textarea id="details" rows="4" class="w-full px-4 py-2 bg-slate-700 text-white border border-slate-600 rounded-md focus:outline-none focus:ring-2 focus:ring-indigo-500" placeholder="เช่น คำนวณวงโคจรของดาวเคราะห์" required></textarea>
+                    </div>
+                    <div>
+                        <label for="assigned-date" class="block text-slate-300 font-medium mb-1">วันที่สั่ง</label>
+                        <input type="date" id="assigned-date" class="w-full px-4 py-2 bg-slate-700 text-white border border-slate-600 rounded-md focus:outline-none focus:ring-2 focus:ring-indigo-500" required>
+                    </div>
+                    <div>
+                        <label for="due-date" class="block text-slate-300 font-medium mb-1">วันที่กำหนดส่ง</label>
+                        <input type="date" id="due-date" class="w-full px-4 py-2 bg-slate-700 text-white border border-slate-600 rounded-md focus:outline-none focus:ring-2 focus:ring-indigo-500" required>
+                    </div>
+                    <button type="submit" class="w-full bg-green-600 text-white font-bold py-3 px-4 rounded-lg hover:bg-green-700 focus:outline-none focus:ring-2 focus:ring-green-500 transition duration-200 shadow-md">บันทึก</button>
+                </form>
+            </div>
+
+            <!-- 2. หน้าแสดงข้อมูล -->
+            <div id="display-view" class="hidden">
+                <h1 class="text-3xl font-bold text-center mb-6 text-white">รายการการบ้าน 🔭</h1>
+                <div id="display-list" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                    <!-- Homework cards for display will be dynamically inserted here -->
+                </div>
+            </div>
+
+            <!-- 3. หน้าจัดการข้อมูล -->
+            <div id="manage-view" class="hidden">
+                <h1 class="text-3xl font-bold text-center mb-6 text-white">จัดการการบ้าน 🛠️</h1>
+                <div id="manage-list" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                    <!-- Homework cards for management will be dynamically inserted here -->
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Success Message Popup -->
+    <div id="save-success-popup" class="popup-message bg-green-600 text-white text-center py-3 px-6 rounded-lg shadow-xl animate-bounce-in">
+        <p class="font-bold text-lg">สำเร็จ ✅</p>
+    </div>
+    
+    <!-- Delete Success Message Popup -->
+    <div id="delete-success-popup" class="popup-message bg-red-600 text-white text-center py-3 px-6 rounded-lg shadow-xl animate-bounce-in">
+        <p class="font-bold text-lg">สำเร็จ 🚮</p>
+    </div>
+
+    <!-- Edit Modal (same as before, but only used on manage page) -->
+    <div id="modal-overlay" class="modal-overlay"></div>
+    <div id="edit-modal" class="modal fixed top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 bg-slate-800 bg-opacity-90 p-8 rounded-2xl shadow-2xl w-full max-w-lg transition-all duration-300 backdrop-blur-sm border border-slate-700">
+        <h2 class="text-2xl font-bold mb-4 text-white">แก้ไขการบ้าน</h2>
+        <form id="edit-form" class="space-y-4">
+            <input type="hidden" id="edit-id">
+            <div>
+                <label for="edit-subject" class="block text-slate-300 font-medium mb-1">ชื่อวิชา</label>
+                <input type="text" id="edit-subject" class="w-full px-4 py-2 bg-slate-700 text-white border border-slate-600 rounded-md focus:outline-none focus:ring-2 focus:ring-indigo-500" required>
+            </div>
+            <div>
+                <label for="edit-details" class="block text-slate-300 font-medium mb-1">รายละเอียด</label>
+                <textarea id="edit-details" rows="4" class="w-full px-4 py-2 bg-slate-700 text-white border border-slate-600 rounded-md focus:outline-none focus:ring-2 focus:ring-indigo-500" required></textarea>
+            </div>
+            <div>
+                <label for="edit-assigned-date" class="block text-slate-300 font-medium mb-1">วันที่สั่ง</label>
+                <input type="date" id="edit-assigned-date" class="w-full px-4 py-2 bg-slate-700 text-white border border-slate-600 rounded-md focus:outline-none focus:ring-2 focus:ring-indigo-500" required>
+            </div>
+            <div>
+                <label for="edit-due-date" class="block text-slate-300 font-medium mb-1">วันที่กำหนดส่ง</label>
+                <input type="date" id="edit-due-date" class="w-full px-4 py-2 bg-slate-700 text-white border border-slate-600 rounded-md focus:outline-none focus:ring-2 focus:ring-indigo-500" required>
+            </div>
+            <div class="flex justify-end space-x-3 mt-6">
+                <button type="button" id="edit-cancel-btn" class="bg-slate-600 text-white font-bold py-2 px-4 rounded-lg hover:bg-slate-700 transition duration-200">ยกเลิก</button>
+                <button type="submit" class="bg-indigo-600 text-white font-bold py-2 px-4 rounded-lg hover:bg-indigo-700 transition duration-200">บันทึก</button>
+            </div>
+        </form>
+    </div>
+
+    <!-- Custom Confirmation Modal for Deletion -->
+    <div id="confirm-modal-overlay" class="modal-overlay"></div>
+    <div id="confirm-modal" class="modal fixed top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 bg-slate-800 bg-opacity-90 p-8 rounded-2xl shadow-2xl w-full max-w-sm transition-all duration-300 backdrop-blur-sm border border-slate-700 text-center">
+        <h3 class="text-xl font-bold mb-4">ยืนยันการลบ</h3>
+        <p class="mb-6">คุณแน่ใจหรือไม่ว่าต้องการลบการบ้านนี้?</p>
+        <div class="flex justify-center space-x-4">
+            <button id="confirm-cancel-btn" class="bg-slate-600 text-white font-bold py-2 px-4 rounded-lg hover:bg-slate-700 transition duration-200">ยกเลิก</button>
+            <button id="confirm-delete-btn" class="bg-red-600 text-white font-bold py-2 px-4 rounded-lg hover:bg-red-700 transition duration-200">ลบ</button>
+        </div>
+    </div>
+
+
+    <script>
+        // DOM Elements
+        const navRecordBtn = document.getElementById('nav-record');
+        const navDisplayBtn = document.getElementById('nav-display');
+        const navManageBtn = document.getElementById('nav-manage');
+
+        const recordView = document.getElementById('record-view');
+        const displayView = document.getElementById('display-view');
+        const manageView = document.getElementById('manage-view');
+
+        const recordForm = document.getElementById('record-form');
+        const subjectInput = document.getElementById('subject');
+        const detailsInput = document.getElementById('details');
+        const assignedDateInput = document.getElementById('assigned-date');
+        const dueDateInput = document.getElementById('due-date');
+
+        const displayList = document.getElementById('display-list');
+        const manageList = document.getElementById('manage-list');
+        
+        const saveSuccessPopup = document.getElementById('save-success-popup');
+        const deleteSuccessPopup = document.getElementById('delete-success-popup');
+
+        const modalOverlay = document.getElementById('modal-overlay');
+        const editModal = document.getElementById('edit-modal');
+        const editForm = document.getElementById('edit-form');
+        const editIdInput = document.getElementById('edit-id');
+        const editSubjectInput = document.getElementById('edit-subject');
+        const editDetailsInput = document.getElementById('edit-details');
+        const editAssignedDateInput = document.getElementById('edit-assigned-date');
+        const editDueDateInput = document.getElementById('edit-due-date');
+        const editCancelBtn = document.getElementById('edit-cancel-btn');
+
+        const confirmModalOverlay = document.getElementById('confirm-modal-overlay');
+        const confirmModal = document.getElementById('confirm-modal');
+        const confirmCancelBtn = document.getElementById('confirm-cancel-btn');
+        const confirmDeleteBtn = document.getElementById('confirm-delete-btn');
+
+        let isSwiping = false;
+        let startX = 0;
+        let activeCard = null;
+        let deleteThreshold = 100; // Pixels to swipe to trigger delete
+        let homeworkToDeleteId = null;
+
+        // --- NAVIGATION FUNCTIONS ---
+
+        // Function to show a specific page and update active navigation button style
+        function showPage(pageId) {
+            const pages = [recordView, displayView, manageView];
+            const navButtons = [navRecordBtn, navDisplayBtn, navManageBtn];
+
+            pages.forEach(page => page.classList.add('hidden'));
+            navButtons.forEach(btn => btn.classList.remove('text-indigo-400', 'text-white'));
+            navButtons.forEach(btn => btn.classList.add('text-slate-400'));
+
+            document.getElementById(pageId).classList.remove('hidden');
+
+            const activeBtn = document.getElementById(`nav-${pageId.split('-')[0]}`);
+            if (activeBtn) {
+                activeBtn.classList.remove('text-slate-400');
+                activeBtn.classList.add('text-indigo-400', 'text-white');
+            }
+
+            // Rerender lists when navigating to them
+            if (pageId === 'display-view') {
+                renderDisplayCards();
+            } else if (pageId === 'manage-view') {
+                renderManageCards();
+            }
+        }
+
+        // Add event listeners for navigation buttons
+        navRecordBtn.addEventListener('click', () => showPage('record-view'));
+        navDisplayBtn.addEventListener('click', () => showPage('display-view'));
+        navManageBtn.addEventListener('click', () => showPage('manage-view'));
+
+        // --- DATA MANAGEMENT FUNCTIONS ---
+
+        // Get homeworks from localStorage
+        function getHomeworks() {
+            return JSON.parse(localStorage.getItem('homeworks')) || [];
+        }
+
+        // Save homeworks to localStorage
+        function saveHomeworks(homeworks) {
+            localStorage.setItem('homeworks', JSON.stringify(homeworks));
+        }
+
+        // --- FORM HANDLERS ---
+
+        // Handle form submission on the record page
+        recordForm.addEventListener('submit', (e) => {
+            e.preventDefault();
+            const newHomework = {
+                id: Date.now().toString(), // Simple unique ID
+                subject: subjectInput.value,
+                details: detailsInput.value,
+                assignedDate: assignedDateInput.value,
+                dueDate: dueDateInput.value,
+            };
+
+            const homeworks = getHomeworks();
+            homeworks.push(newHomework);
+            saveHomeworks(homeworks);
+            recordForm.reset();
+            showSaveSuccessMessage();
+        });
+
+        // Handle form submission on the edit modal
+        editForm.addEventListener('submit', (e) => {
+            e.preventDefault();
+            const homeworkId = editIdInput.value;
+            const homeworks = getHomeworks();
+            const index = homeworks.findIndex(h => h.id === homeworkId);
+
+            if (index !== -1) {
+                homeworks[index] = {
+                    id: homeworkId,
+                    subject: editSubjectInput.value,
+                    details: editDetailsInput.value,
+                    assignedDate: editAssignedDateInput.value,
+                    dueDate: editDueDateInput.value,
+                };
+                saveHomeworks(homeworks);
+                hideEditModal();
+                showSaveSuccessMessage();
+                renderManageCards(); // Refresh the manage view after saving
+            }
+        });
+
+        // --- UI RENDERING & EVENT HANDLERS ---
+
+        // Render cards for the display page (no edit/delete buttons)
+        function renderDisplayCards() {
+            displayList.innerHTML = '';
+            const homeworks = getHomeworks();
+            homeworks.forEach(homework => {
+                const homeworkCard = `
+                    <div class="card p-6 rounded-lg shadow-md border-l-4 border-indigo-500">
+                        <h3 class="text-xl font-bold mb-2 text-white">${homework.subject}</h3>
+                        <p class="text-slate-300 mb-4">${homework.details}</p>
+                        <div class="space-y-1 text-sm text-slate-400">
+                            <p><strong>วันที่สั่ง:</strong> ${homework.assignedDate}</p>
+                            <p><strong>กำหนดส่ง:</strong> <span class="font-bold text-red-400">${homework.dueDate}</span></p>
+                        </div>
+                    </div>
+                `;
+                displayList.innerHTML += homeworkCard;
+            });
+        }
+
+        // Render cards for the manage page (with edit/delete buttons and swipe functionality)
+        function renderManageCards() {
+            manageList.innerHTML = '';
+            const homeworks = getHomeworks();
+            homeworks.forEach(homework => {
+                const cardWrapper = document.createElement('div');
+                cardWrapper.className = 'card-wrapper rounded-lg';
+                cardWrapper.setAttribute('data-id', homework.id);
+
+                const deleteBackground = document.createElement('div');
+                deleteBackground.className = 'delete-background rounded-lg';
+                deleteBackground.innerHTML = `<span class="text-white font-bold text-lg">ลบ</span>`;
+
+                const homeworkCard = document.createElement('div');
+                homeworkCard.className = 'card p-6 rounded-lg shadow-md border-l-4 border-indigo-500 flex flex-col justify-between';
+                homeworkCard.innerHTML = `
+                    <div>
+                        <h3 class="text-xl font-bold mb-2 text-white">${homework.subject}</h3>
+                        <p class="text-slate-300 mb-4">${homework.details}</p>
+                        <div class="space-y-1 text-sm text-slate-400">
+                            <p><strong>วันที่สั่ง:</strong> ${homework.assignedDate}</p>
+                            <p><strong>กำหนดส่ง:</strong> <span class="font-bold text-red-400">${homework.dueDate}</span></p>
+                        </div>
+                    </div>
+                    <div class="flex justify-end mt-4">
+                        <button onclick="editHomework('${homework.id}')" class="bg-indigo-600 text-white font-bold py-2 px-4 rounded-lg hover:bg-indigo-700 transition duration-200">
+                            แก้ไข
+                        </button>
+                    </div>
+                `;
+                
+                cardWrapper.appendChild(deleteBackground);
+                cardWrapper.appendChild(homeworkCard);
+                manageList.appendChild(cardWrapper);
+
+                // Add swipe event listeners to each card element
+                addSwipeListeners(homeworkCard);
+            });
+        }
+
+        // Add swipe event listeners
+        function addSwipeListeners(element) {
+            let startX = 0;
+            let currentX = 0;
+            let swipedCard = null;
+
+            element.addEventListener('mousedown', startSwipe);
+            element.addEventListener('touchstart', startSwipe);
+
+            function startSwipe(e) {
+                isSwiping = true;
+                swipedCard = element;
+                startX = e.clientX || e.touches[0].clientX;
+                swipedCard.style.transition = 'none'; // Disable transition during swipe
+                document.body.addEventListener('mousemove', moveSwipe);
+                document.body.addEventListener('touchmove', moveSwipe);
+                document.body.addEventListener('mouseup', endSwipe);
+                document.body.addEventListener('touchend', endSwipe);
+            }
+
+            function moveSwipe(e) {
+                if (!isSwiping || !swipedCard) return;
+                currentX = e.clientX || e.touches[0].clientX;
+                const deltaX = currentX - startX;
+                // Only allow swiping to the left
+                if (deltaX < 0) {
+                    swipedCard.style.transform = `translateX(${deltaX}px)`;
+                }
+            }
+
+            function endSwipe(e) {
+                if (!isSwiping || !swipedCard) return;
+                isSwiping = false;
+                const deltaX = currentX - startX;
+                swipedCard.style.transition = 'transform 0.3s ease-in-out'; // Re-enable transition
+                
+                // Check if the swipe exceeds the threshold
+                if (deltaX < -deleteThreshold) {
+                    const id = swipedCard.parentElement.getAttribute('data-id');
+                    homeworkToDeleteId = id;
+                    showConfirmModal();
+                    // Animate the card to disappear completely
+                    swipedCard.style.transform = `translateX(-100%)`;
+                } else {
+                    // Snap card back to original position
+                    swipedCard.style.transform = `translateX(0)`;
+                }
+
+                document.body.removeEventListener('mousemove', moveSwipe);
+                document.body.removeEventListener('touchmove', moveSwipe);
+                document.body.removeEventListener('mouseup', endSwipe);
+                document.body.removeEventListener('touchend', endSwipe);
+            }
+        }
+
+
+        // Deletes a homework entry and shows a success message
+        function deleteHomework(id) {
+            let homeworks = getHomeworks();
+            homeworks = homeworks.filter(h => h.id !== id);
+            saveHomeworks(homeworks);
+            renderManageCards(); // Refresh the manage view
+            showDeleteSuccessMessage();
+        }
+
+        // Shows the save success message
+        function showSaveSuccessMessage() {
+            saveSuccessPopup.style.display = 'block';
+            setTimeout(() => {
+                saveSuccessPopup.style.display = 'none';
+            }, 3000);
+        }
+
+        // Shows the delete success message
+        function showDeleteSuccessMessage() {
+            deleteSuccessPopup.style.display = 'block';
+            setTimeout(() => {
+                deleteSuccessPopup.style.display = 'none';
+            }, 3000);
+        }
+
+        // Shows the edit modal
+        window.editHomework = (id) => {
+            const homeworks = getHomeworks();
+            const homework = homeworks.find(h => h.id === id);
+            if (homework) {
+                editIdInput.value = homework.id;
+                editSubjectInput.value = homework.subject;
+                editDetailsInput.value = homework.details;
+                editAssignedDateInput.value = homework.assignedDate;
+                editDueDateInput.value = homework.dueDate;
+                showEditModal();
+            }
+        };
+
+        function showEditModal() {
+            modalOverlay.style.display = 'block';
+            editModal.style.display = 'block';
+        }
+
+        // Hides the edit modal
+        function hideEditModal() {
+            modalOverlay.style.display = 'none';
+            editModal.style.display = 'none';
+        }
+
+        // Event listeners for edit modal
+        editCancelBtn.addEventListener('click', hideEditModal);
+        modalOverlay.addEventListener('click', hideEditModal);
+
+        // Shows the confirmation modal
+        function showConfirmModal() {
+            confirmModalOverlay.style.display = 'block';
+            confirmModal.style.display = 'block';
+        }
+
+        // Hides the confirmation modal
+        function hideConfirmModal() {
+            confirmModalOverlay.style.display = 'none';
+            confirmModal.style.display = 'none';
+            // Snap back any swiped card if the user cancels
+            if (activeCard) {
+                activeCard.style.transform = `translateX(0)`;
+                activeCard = null;
+            }
+        }
+
+        // Event listeners for confirmation modal
+        confirmCancelBtn.addEventListener('click', () => {
+            hideConfirmModal();
+            const swipedCardElement = document.querySelector(`.card-wrapper[data-id="${homeworkToDeleteId}"] .card`);
+            if (swipedCardElement) {
+                swipedCardElement.style.transform = `translateX(0)`;
+            }
+            homeworkToDeleteId = null;
+        });
+
+        confirmDeleteBtn.addEventListener('click', () => {
+            if (homeworkToDeleteId) {
+                deleteHomework(homeworkToDeleteId);
+                hideConfirmModal();
+            }
+        });
+
+        // Initial view on page load
+        document.addEventListener('DOMContentLoaded', () => {
+            showPage('record-view');
+        });
+    </script>
+</body>
+</html>
